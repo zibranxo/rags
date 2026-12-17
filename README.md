@@ -3,7 +3,7 @@
   <p><i>A Python RAG prototype with dense and sparse retrieval, optional query expansion and reranking, and an ablation runner.</i></p>
 
   [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-  [![ChromaDB](https://img.shields.io/badge/vector%20store-ChromaDB-FF4F00.svg)](https://www.trychroma.com/)
+  [![FAISS](https://img.shields.io/badge/vector%20store-FAISS-FF4F00.svg)](https://github.com/facebookresearch/faiss)
   [![Embeddings](https://img.shields.io/badge/embeddings-BGE--M3-green.svg)](https://huggingface.co/BAAI/bge-m3)
   [![Reranker](https://img.shields.io/badge/reranker-BGE--Reranker--V2--M3-yellow.svg)](https://huggingface.co/BAAI/bge-reranker-v2-m3)
   [![CRAG](https://img.shields.io/badge/self--correction-CRAG-blueviolet.svg)](#)
@@ -47,7 +47,7 @@ graph TD
     classDef warning fill:#EF4444,stroke:#B91C1C,stroke-width:2px,color:#fff;
 
     A[PDF Documents] --> B[Ingestion Stage]
-    B -->|PyMuPDF & Semantic Chunking| C[(ChromaDB Dense + BM25 Sparse Index)]
+    B -->|PyMuPDF & Semantic Chunking| C[(FAISS Dense + BM25 Sparse Index)]
     
     Q[User Query] --> D[Query Processing]
     D -->|Rewriting + Decomposition + HyDE| E[Hybrid Retrieval Stage]
