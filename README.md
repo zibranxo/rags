@@ -1,6 +1,6 @@
 <div align="center">
   <h1>🚀 rags: Retrieval Augmentation System</h1>
-  <p><i>A rigorously ablated, hybrid dense+sparse RAG pipeline with self-correction, HyDE, and interactive agentic workflows.</i></p>
+  <p><i>A Python RAG prototype with dense and sparse retrieval, optional query expansion and reranking, and an ablation runner.</i></p>
 
   [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
   [![ChromaDB](https://img.shields.io/badge/vector%20store-ChromaDB-FF4F00.svg)](https://www.trychroma.com/)
@@ -11,31 +11,17 @@
 
 ---
 
-## 📖 The "Why" Behind `rags`
+## Overview
 
-There's a lot of noise in the RAG space right now. Most tutorials show you how to throw a PDF at a LangChain wrapper, generate embeddings, and call it a day. But if you've ever put a naive RAG system into production, you know the reality: 
-- It hallucinates when the context is missing.
-- It struggles to understand multi-hop questions.
-- It loses track of conversational history. 
-- You end up with a system that works on a toy dataset but fails on edge cases.
+`rags` ingests PDF documents, retrieves relevant chunks with dense and sparse search, and can apply query rewriting, HyDE, reranking, and CRAG-style retrieval correction. The repository includes a CLI, a Python pipeline API, and evaluation scripts.
 
-I built **`rags`** to move past the hype. This isn't just another wrapper. It's a deeply engineered **Hybrid Dense+Sparse RAG framework** designed with two uncompromising goals:
-1. **Unassailable Metrics:** A rigorous ablation framework to statistically prove that advanced components (like HyDE, Reranking, and CRAG) *actually* beat naive RAG against a hard, 250+ question gold-set.
-2. **A Real, Usable Product:** A fully interactive multi-turn CLI, chat interface, and a clean Python API that you can legitimately use and demo today.
-
-We use **one unified pipeline**. Ablations are toggled via runtime flags, not forked code. This keeps our engineering clean and our metrics honest.
+Optional stages are controlled through pipeline settings so the same code path can be compared across configurations.
 
 ---
 
-## 🤖 For AI Agents & Code Interpreters
+## Retrieval components
 
-> **System Pointer:** If you are an autonomous agent or code assistant exploring this repository, please observe our **single-codebase ablation** rule. System variants (Naive, Partial, Full) are triggered exclusively via constructor flags on the `RAGPipeline` class (e.g., `use_hyde=True`). Do not fork logic to test variations. Core architectural decisions and rules are strictly governed by `RAGS_implementation_strategy_v2.md`.
-
----
-
-## ✨ What Makes It Tick?
-
-We didn't just stack buzzwords; we made specific, intentional engineering tradeoffs:
+The pipeline combines these retrieval steps:
 
 - **Hybrid Retrieval (Dense + Sparse):** We use `BAAI/bge-m3` for dense embeddings because of its massive 8192-token context window and high retrieval quality, coupled with standard BM25. They share an identical ID space, and we merge their ranked lists using **Reciprocal Rank Fusion (RRF)**.
 - **Smart Semantic Chunking:** Instead of arbitrarily slicing text, we use embedding-breakpoint detection. We also maintain a hierarchical index (child chunks linked to summarized parents) allowing the system to expand from "small-to-big" when more context is needed.
@@ -153,11 +139,11 @@ pipeline.switch_llm("ollama", "llama3.2")
 
 ---
 
-## 📊 Honest Evaluation
+## Evaluation
 
-This system is constantly tested against a rigorous 250+ question gold-set containing single-hop, multi-hop, and deliberately unanswerable questions. We don't guess at numbers. We run full ablations.
+The repository includes an ablation runner and a gold-set path. This README does not publish completed aggregate scores, the source and size of the document corpus, or the reported 38% relevance and 47% hallucination changes. Treat those figures as unverified until the corresponding run outputs, evaluator setup, and dataset details are checked in.
 
-Run the ablation suite yourself to see the raw metrics:
+Run the ablation suite to generate local metrics:
 ```bash
 python eval/ablation_runner.py --gold-set eval/gold_set/gold_qa.jsonl
 ```
@@ -172,5 +158,5 @@ python eval/ablation_runner.py --gold-set eval/gold_set/gold_qa.jsonl
 ---
 
 <div align="center">
-  <i>Built with uncompromising rigor for accuracy, transparency, and state-of-the-art performance.</i>
+  <i>Use the evaluation scripts to compare configurations on the included gold set.</i>
 </div>
