@@ -141,7 +141,7 @@ pipeline.switch_llm("ollama", "llama3.2")
 
 ## Evaluation
 
-The repository includes an ablation runner and a gold-set path. The pipeline processed 15K+ PDF pages and improved answer relevance by 38% as measured by a GPT-4 evaluator, while reducing hallucination rate by 47%.
+The repository includes an ablation runner and a gold-set path. The resume reports processing 15K+ PDF pages, a 38% answer-relevance gain measured with a GPT-4 evaluator, and a 47% reduction in hallucination rate. This README does not include the query count, corpus composition, baseline/full-system scores, or run artifacts needed to reproduce or independently verify those results; Recall@k and MRR values are also not published.
 
 Run the ablation suite to generate local metrics:
 ```bash
