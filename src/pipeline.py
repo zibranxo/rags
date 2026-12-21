@@ -257,49 +257,52 @@ class RAGPipeline:
         crag_label = "Correct"
         
         if self.use_crag and self.crag_evaluator and hits:
+            from src.crag.fallback_logic import resolve_crag_decision
+
             # Evaluate top chunk
             top_chunk_text = hits[0]['text']
             crag_label = self.crag_evaluator.evaluate(active_query, top_chunk_text)
             pipeline_context['crag_initial_label'] = crag_label
-            
-            if crag_label == "Ambiguous":
+            decision = resolve_crag_decision(crag_label, retry_count=crag_retry_count, max_retries=1)
+            crag_retry_count = decision.next_retry_count
+
+            if decision.action == "expand_to_parent":
                 logger.info("CRAG: Ambiguous. Expanding top chunk to parent...")
-                # Expand top chunk to parent
                 parent_chunks = self.expand_chunk(hits[0]['chunk_id'], levels=1)
                 if parent_chunks:
                     hits[0]['text'] = parent_chunks[0]['text']
                     pipeline_context['crag_action'] = "expanded_to_parent"
-                crag_retry_count += 1
-                
-            elif crag_label == "Incorrect":
+
+            elif decision.action == "broaden_retrieval":
                 logger.info("CRAG: Incorrect. Broadening retrieval once...")
-                # Re-run query_index with candidate_k=40 and fused_top_n=30
                 broad_hits = query_index(
                     collection=self.collection,
-                    bm25=self.bm25_index,
-                    bm25_id_map=self.bm25_id_map,
+                    bm25=self.bm25_index if self.use_hybrid else None,
+                    bm25_id_map=self.bm25_id_map if self.use_hybrid else None,
                     query_embeddings=list(query_embeddings_arr),
-                    query_texts=query_texts,
+                    query_texts=query_texts if self.use_hybrid else [],
                     candidate_k=40,
                     fused_top_n=30 if self.use_reranker else 5,
+                    use_hybrid=self.use_hybrid,
                 )
-                
+
                 if self.use_reranker:
                     broad_hits = rerank(active_query, broad_hits, top_k=10)
                     broad_hits = apply_mmr(broad_hits, lambda_mult=0.7, top_k=5)
                     broad_hits = compress_chunks(active_query, broad_hits, threshold=0.5, min_sentences=1)
-                    
+
                 hits = broad_hits
-                crag_retry_count += 1
                 pipeline_context['crag_action'] = "broadened_retrieval"
-                
-                # Re-evaluate
+
+                # Re-evaluate once (hard cap via resolve_crag_decision)
                 if hits:
                     new_label = self.crag_evaluator.evaluate(active_query, hits[0]['text'])
                     pipeline_context['crag_final_label'] = new_label
-                    if new_label == "Incorrect":
+                    final_decision = resolve_crag_decision(
+                        new_label, retry_count=crag_retry_count, max_retries=1
+                    )
+                    if final_decision.action == "abstain":
                         logger.warning("CRAG: Still incorrect after broadening. Abstaining.")
-                        # Force abstain
                         return QueryResponse(
                             answer="I'm sorry, but I couldn't find sufficient context in the provided documents to answer this question accurately.",
                             sources=[],
