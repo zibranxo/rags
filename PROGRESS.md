@@ -77,3 +77,15 @@
     - **Hard cap**: Retries explicitly capped at 1 to prevent latency loops.
 - **Verification Command**: `python eval/crag_eval.py`
 - **Output**: Fallback-logic smoke test only (mocked evaluator); held-out classifier accuracy = `"status": "not_yet_measured"` on this checkout.
+
+## Remediation Pass (2026-12-22 — Code & Pipeline Implementation Only)
+- **Scope**: Implemented all missing modules, bug fixes, CLI commands, configs, eval harness scripts, and tests without re-running experiments or fabricating metrics.
+- **Changes**:
+  - Repaired `.gitignore`; untracked `.env`, `chroma_db/`, `logs/rags.log`, and `*.pyc` (local files preserved).
+  - Fixed Phase 3 `LLMResponse.answer` → `LLMResponse.text` bug in `decomposition.py`, `hyde.py`, `rewriter.py`, and their unit tests.
+  - Added `use_hybrid` flag and `load_existing_index()` for single-codebase `Naive` vs `Partial` vs `Full` runs.
+  - Implemented `src/generation/hallucination_filter.py` (NLI entailment filter) and wired `use_nli_filter` into `RAGPipeline` and `config/config.yaml`.
+  - Hardened CRAG pipeline (`bootstrap_data.py` flush/resume/CLI, `train_evaluator.py` Transformers 5.x `eval_strategy` + grouped split + metrics/model card, `evaluator_model.py` `strict` mode + `predict_with_scores()`, `fallback_logic.py`, dual-mode `eval/crag_eval.py`).
+  - Completed `main.py` interactive CLI (`ingest`, `query` auto-load, `chat` REPL with `/reset`, `/stats`, `/switch`, `/ingest`, `/help`, `/quit`, `stats`).
+  - Added `config/variants/{naive,partial,full}.yaml` (`use_query_rewrite: false`), `eval/metrics.py`, `eval/gold_set_generation.py`, `eval/gpt4_judge.py`, `eval/ablation_runner.py`, and `eval/README.md`.
+- **Verification**: Full `pytest tests/` + `python eval/crag_eval.py --mode fallback-smoke`. Real corpus metrics remain `"status": "not_yet_measured"` on this checkout pending drop-in of artifacts from the other device.
