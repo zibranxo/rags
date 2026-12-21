@@ -37,7 +37,7 @@ def decompose_query(query: str, llm: LLMClient) -> list[str]:
                 temperature=0.0
             )
             
-            sub_queries = [line.strip() for line in resp.answer.split("\n") if line.strip()]
+            sub_queries = [line.strip() for line in resp.text.split("\n") if line.strip()]
             
             # Validation: must return between 2 and 4 lines
             if 2 <= len(sub_queries) <= 4:

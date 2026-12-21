@@ -26,7 +26,7 @@ def rewrite_query(query: str, history: list[dict], llm: LLMClient) -> str:
                 temperature=0.0
             )
             
-            rewritten = resp.answer.strip()
+            rewritten = resp.text.strip()
             
             lower_rewritten = rewritten.lower()
             refusals = ["i cannot", "i can't", "i am sorry", "i'm sorry", "as an ai"]

@@ -17,7 +17,7 @@ def generate_hyde_passage(query: str, llm: LLMClient) -> str:
                 temperature=0.7 # Slight temperature to get a generic answer
             )
             
-            passage = resp.answer.strip()
+            passage = resp.text.strip()
             
             # Validation: check for empty string or refusal patterns
             lower_passage = passage.lower()
