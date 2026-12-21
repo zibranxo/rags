@@ -185,10 +185,53 @@ def build_index(
     }
 
 
+def load_existing_index(
+    persist_dir: str = "chroma_db",
+    collection_name: str = COLLECTION_NAME,
+) -> Dict:
+    """
+    Load a persisted ChromaDB collection and rebuild BM25 over the identical ID space.
+    Raises RuntimeError if the collection does not exist or ID spaces drift.
+    """
+    client = _get_client(persist_dir)
+    try:
+        collection = client.get_collection(collection_name)
+    except Exception as e:
+        raise RuntimeError(
+            f"No existing ChromaDB collection '{collection_name}' found in '{persist_dir}'. "
+            f"Run ingest first."
+        ) from e
+
+    stored = collection.get(include=["documents", "metadatas"])
+    ids = stored.get("ids") or []
+    docs = stored.get("documents") or []
+    if not ids:
+        raise RuntimeError(
+            f"Collection '{collection_name}' in '{persist_dir}' is empty. Run ingest first."
+        )
+
+    bm25_corpus = [tokenize(d or "") for d in docs]
+    bm25_id_map = list(ids)
+    bm25 = BM25Okapi(bm25_corpus)
+
+    chroma_ids = set(ids)
+    bm25_ids = set(bm25_id_map)
+    if chroma_ids != bm25_ids:
+        raise ValueError(f"ID spaces not aligned! Chroma: {len(chroma_ids)}, BM25: {len(bm25_ids)}")
+
+    logger.info(f"Loaded existing index from {persist_dir}: {len(ids)} chunks (IDs aligned)")
+    return {
+        "collection": collection,
+        "bm25": bm25,
+        "bm25_id_map": bm25_id_map,
+        "metadatas": stored.get("metadatas") or [],
+    }
+
+
 def query_index(
     collection: chromadb.Collection,
-    bm25: BM25Okapi,
-    bm25_id_map: List[str],
+    bm25: Optional[BM25Okapi],
+    bm25_id_map: Optional[List[str]],
     query_embedding: Optional[np.ndarray] = None,
     query_text: Optional[str] = None,
     query_embeddings: Optional[List[np.ndarray]] = None,
@@ -196,6 +239,7 @@ def query_index(
     candidate_k: int = 20,
     fused_top_n: int = 15,
     rrf_k: int = 60,
+    use_hybrid: bool = True,
 ) -> List[Dict]:
     """
     Hybrid retrieval with RRF fusion.
@@ -230,17 +274,18 @@ def query_index(
         for rank, chunk_id in enumerate(dense_results['ids'][0]):
             rrf_scores[chunk_id] = rrf_scores.get(chunk_id, 0.0) + 1.0 / (rrf_k + rank + 1)
 
-    # 2. Sparse (BM25) retrieval
-    for q_text in query_texts:
-        tokenized_query = tokenize(q_text)
-        bm25_scores = bm25.get_scores(tokenized_query)
-        bm25_ranked = sorted(
-            [(i, score) for i, score in enumerate(bm25_scores) if score > 0],
-            key=lambda x: -x[1]
-        )
-        for rank, (i, score) in enumerate(bm25_ranked[:candidate_k]):
-            chunk_id = bm25_id_map[i]
-            rrf_scores[chunk_id] = rrf_scores.get(chunk_id, 0.0) + 1.0 / (rrf_k + rank + 1)
+    # 2. Sparse (BM25) retrieval (skipped in dense-only / naive mode)
+    if use_hybrid and bm25 is not None and bm25_id_map:
+        for q_text in query_texts:
+            tokenized_query = tokenize(q_text)
+            bm25_scores = bm25.get_scores(tokenized_query)
+            bm25_ranked = sorted(
+                [(i, score) for i, score in enumerate(bm25_scores) if score > 0],
+                key=lambda x: -x[1]
+            )
+            for rank, (i, score) in enumerate(bm25_ranked[:candidate_k]):
+                chunk_id = bm25_id_map[i]
+                rrf_scores[chunk_id] = rrf_scores.get(chunk_id, 0.0) + 1.0 / (rrf_k + rank + 1)
 
     candidate_ids = set(rrf_scores.keys())
 

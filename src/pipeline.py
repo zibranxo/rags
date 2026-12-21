@@ -10,7 +10,7 @@ import numpy as np
 from src.ingestion.loader import run_corpus_download, extract_pdf
 from src.ingestion.chunker import chunk_paper_fixed, chunk_paper_semantic
 from src.ingestion.embedder import embed_texts
-from src.ingestion.indexer import build_index, query_index, expand_to_parents
+from src.ingestion.indexer import build_index, load_existing_index, query_index, expand_to_parents
 from src.generation.generator import Generator, QueryResponse
 from src.generation.llm_client import LLMClient
 from src.utils.logger import setup_logger
@@ -29,11 +29,13 @@ class RAGPipeline:
     use_crag: bool = False
     use_query_rewrite: bool = False
     use_decomposition: bool = False
+    use_hybrid: bool = True
     llm_provider: str = "nim"
     llm_model: Optional[str] = None
     use_semantic_chunking: bool = True  # Phase 1 default
     breakpoint_percentile: float = 95.0
     crag_model_path: str = "models/crag_evaluator"
+    persist_dir: str = "chroma_db"
 
     def __post_init__(self):
         self.llm_client = LLMClient(provider=self.llm_provider, model=self.llm_model)
@@ -139,6 +141,24 @@ class RAGPipeline:
         else:
             logger.error("No chunks to index")
 
+    def load_index(self, persist_dir: Optional[str] = None) -> None:
+        """Load an existing persisted ChromaDB collection and rebuild BM25 over the same ID space."""
+        target_dir = persist_dir or self.persist_dir
+        index_result = load_existing_index(persist_dir=target_dir)
+        self.collection = index_result["collection"]
+        self.bm25_index = index_result["bm25"]
+        self.bm25_id_map = index_result["bm25_id_map"]
+
+        metadata_path = Path("data/metadata.jsonl")
+        if metadata_path.exists() and not self.metadata_entries:
+            with open(metadata_path, "r", encoding="utf-8") as f:
+                self.metadata_entries = [json.loads(line) for line in f if line.strip()]
+
+        self.index_stats = {
+            "chunk_count": self.collection.count(),
+            "loaded_from": target_dir,
+        }
+
     def _get_tokenizer(self):
         from src.ingestion.chunker import _get_tokenizer
         return _get_tokenizer()
@@ -189,15 +209,16 @@ class RAGPipeline:
         from src.ingestion.embedder import embed_texts
         query_embeddings_arr = embed_texts(texts_to_embed, show_progress=False)
 
-        # Hybrid retrieval with RRF fusion across all augmented queries
+        # Retrieval (hybrid RRF when use_hybrid=True, dense-only when False)
         hits = query_index(
             collection=self.collection,
-            bm25=self.bm25_index,
-            bm25_id_map=self.bm25_id_map,
+            bm25=self.bm25_index if self.use_hybrid else None,
+            bm25_id_map=self.bm25_id_map if self.use_hybrid else None,
             query_embeddings=list(query_embeddings_arr),
-            query_texts=query_texts,
-            candidate_k=20,
+            query_texts=query_texts if self.use_hybrid else [],
+            candidate_k=20 if self.use_hybrid else 5,
             fused_top_n=15 if self.use_reranker else 5,
+            use_hybrid=self.use_hybrid,
         )
 
         # --- Phase 4: Reranking, MMR, Compression ---
