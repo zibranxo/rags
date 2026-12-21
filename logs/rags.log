@@ -558,3 +558,6 @@ If this is a private repository, make sure to pass a token having permission to 
 2026-07-08 22:55:56,512 | WARNING | rags.crag.bootstrap | Failed to generate queries for chunk 2005.11401_c00048: Header of type `authorization` was missing
 2026-07-08 22:55:57,346 | WARNING | rags.crag.bootstrap | Failed to generate queries for chunk 2005.11401_c00052: Header of type `authorization` was missing
 2026-07-08 22:55:57,346 | INFO    | rags.crag.bootstrap | Saved bootstrapped dataset to data\crag_bootstrap.jsonl
+2026-07-08 23:02:38,332 | INFO    | rags.crag.bootstrap | Bootstrapping 50 chunks -> ~150 training pairs...
+2026-07-08 23:15:13,095 | WARNING | rags.crag.bootstrap | Failed to generate queries for chunk 1706.03762_c00022: 'LLMResponse' object has no attribute 'answer'
+2026-07-08 23:19:48,962 | INFO    | rags.crag.bootstrap | Bootstrapping 50 chunks -> ~150 training pairs...
