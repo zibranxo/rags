@@ -30,6 +30,11 @@ class RAGPipeline:
     use_query_rewrite: bool = False
     use_decomposition: bool = False
     use_hybrid: bool = True
+    use_nli_filter: bool = False
+    nli_model_name: Optional[str] = None
+    nli_strip_unsupported: bool = True
+    nli_strict: bool = False
+    crag_strict: bool = False
     llm_provider: str = "nim"
     llm_model: Optional[str] = None
     use_semantic_chunking: bool = True  # Phase 1 default
@@ -50,9 +55,20 @@ class RAGPipeline:
         # Load CRAG if enabled
         if self.use_crag:
             from src.crag.evaluator_model import CRAGEvaluator
-            self.crag_evaluator = CRAGEvaluator(self.crag_model_path)
+            self.crag_evaluator = CRAGEvaluator(self.crag_model_path, strict=self.crag_strict)
         else:
             self.crag_evaluator = None
+
+        # Lazily load NLI hallucination filter if enabled
+        if self.use_nli_filter:
+            from src.generation.hallucination_filter import HallucinationFilter
+            self.nli_filter = HallucinationFilter(
+                model_name=self.nli_model_name,
+                strip_unsupported=self.nli_strip_unsupported,
+                strict=self.nli_strict,
+            )
+        else:
+            self.nli_filter = None
 
     def ingest(self, pdf_dir: str = "data/pdfs", rebuild_index: bool = False) -> None:
         """
@@ -297,6 +313,14 @@ class RAGPipeline:
         # Generate answer
         response = self.generator.generate(active_query, hits)
         response.pipeline_context = pipeline_context
+
+        # --- Post-hoc NLI Hallucination Filter ---
+        if self.use_nli_filter and self.nli_filter is not None:
+            nli_result = self.nli_filter.verify_answer(response.answer, response.sources)
+            response.answer = nli_result.filtered_answer
+            response.hallucination_stats = nli_result.to_stats()
+            pipeline_context["nli_catch_count"] = nli_result.flagged_count
+            pipeline_context["nli_hallucination_rate"] = round(nli_result.hallucination_rate, 4)
 
         return response
 
