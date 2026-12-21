@@ -1,0 +1,13 @@
+# Full RAGS variant (Spec Section 13.2)
+# Query rewriting stays FALSE even in full during gold-set eval (Rule 9 / Spec 7.1).
+name: full
+description: Semantic chunking + hybrid RRF + decomposition + HyDE + reranker + MMR + CRAG + NLI
+flags:
+  use_semantic_chunking: true
+  use_hybrid: true
+  use_hyde: true
+  use_decomposition: true
+  use_reranker: true
+  use_crag: true
+  use_nli_filter: true
+  use_query_rewrite: false

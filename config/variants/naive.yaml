@@ -1,0 +1,13 @@
+# Naive baseline variant (Spec Section 13.2)
+# Fixed-size chunks, dense-only top-5 retrieval, all advanced modules disabled.
+name: naive
+description: Fixed-size chunking + dense-only top-5 retrieval baseline
+flags:
+  use_semantic_chunking: false
+  use_hybrid: false
+  use_hyde: false
+  use_decomposition: false
+  use_reranker: false
+  use_crag: false
+  use_nli_filter: false
+  use_query_rewrite: false

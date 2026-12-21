@@ -1,0 +1,13 @@
+# Partial variant (Spec Section 13.2)
+# Semantic chunks + hybrid BM25/dense RRF + cross-encoder rerank + MMR + compression.
+name: partial
+description: Semantic chunking + hybrid RRF + reranker + MMR + compression
+flags:
+  use_semantic_chunking: true
+  use_hybrid: true
+  use_hyde: false
+  use_decomposition: false
+  use_reranker: true
+  use_crag: false
+  use_nli_filter: false
+  use_query_rewrite: false
